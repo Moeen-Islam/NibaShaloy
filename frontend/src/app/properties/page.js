@@ -1,0 +1,277 @@
+'use client';
+
+import { Suspense, useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Filter, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import api, { AMENITY_OPTIONS, CITIES } from '@/lib/api';
+import PropertyCard from '@/components/PropertyCard';
+
+function PropertiesCatalog() {
+  const searchParams = useSearchParams();
+
+  const [city, setCity] = useState(searchParams.get('city') || '');
+  const [search, setSearch] = useState(searchParams.get('search') || '');
+  const [minRent, setMinRent] = useState(searchParams.get('minRent') || '');
+  const [maxRent, setMaxRent] = useState(searchParams.get('maxRent') || '');
+  const [bedrooms, setBedrooms] = useState(searchParams.get('bedrooms') || '');
+  const [selectedAmenities, setSelectedAmenities] = useState([]);
+
+  const [properties, setProperties] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
+
+  const fetchProperties = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (city) params.set('city', city);
+      if (search.trim()) params.set('search', search.trim());
+      if (minRent) params.set('minRent', minRent);
+      if (maxRent) params.set('maxRent', maxRent);
+      if (bedrooms) params.set('bedrooms', bedrooms);
+      if (selectedAmenities.length > 0) {
+        params.set('amenities', selectedAmenities.join(','));
+      }
+
+      const { data } = await api.get(`/properties?${params.toString()}`);
+      setProperties(data);
+    } catch {
+      setProperties([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [city, search, minRent, maxRent, bedrooms, selectedAmenities]);
+
+  useEffect(() => {
+    fetchProperties();
+  }, [fetchProperties]);
+
+  const toggleAmenity = (amenity) => {
+    setSelectedAmenities((prev) =>
+      prev.includes(amenity) ? prev.filter((a) => a !== amenity) : [...prev, amenity]
+    );
+  };
+
+  const resetFilters = () => {
+    setCity('');
+    setSearch('');
+    setMinRent('');
+    setMaxRent('');
+    setBedrooms('');
+    setSelectedAmenities([]);
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
+            Browse Available Properties
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Showing verified available flats across Dhaka, Khulna, and Chattogram.
+          </p>
+        </div>
+
+        <button
+          onClick={() => setShowMobileFilters((p) => !p)}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 lg:hidden"
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          {showMobileFilters ? 'Hide Filters' : 'Show Filters'}
+        </button>
+      </div>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-4">
+        {/* Filter Sidebar */}
+        <aside
+          className={`${
+            showMobileFilters ? 'block' : 'hidden'
+          } space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:block lg:self-start`}
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Filter className="h-4 w-4 text-emerald-600" />
+              Filters
+            </h2>
+            <button
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Reset
+            </button>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              Search Area or Title
+            </label>
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="e.g. Dhanmondi, Khulshi"
+                className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              City
+            </label>
+            <select
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500"
+            >
+              <option value="">All Cities</option>
+              {CITIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              Monthly Rent Range (BDT)
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                value={minRent}
+                onChange={(e) => setMinRent(e.target.value)}
+                placeholder="Min ৳"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+              />
+              <input
+                type="number"
+                value={maxRent}
+                onChange={(e) => setMaxRent(e.target.value)}
+                placeholder="Max ৳"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              Bedrooms
+            </label>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[
+                { label: 'Any', val: '' },
+                { label: '1', val: '1' },
+                { label: '2', val: '2' },
+                { label: '3', val: '3' },
+                { label: '4+', val: '4' },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => setBedrooms(opt.val)}
+                  className={`rounded-lg border py-1.5 text-xs font-semibold transition ${
+                    bedrooms === opt.val
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-xs font-semibold text-slate-700">
+              Amenities
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {AMENITY_OPTIONS.map((amenity) => {
+                const active = selectedAmenities.includes(amenity);
+                return (
+                  <button
+                    key={amenity}
+                    type="button"
+                    onClick={() => toggleAmenity(amenity)}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                      active
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {amenity}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+
+        {/* Results Grid */}
+        <div className="lg:col-span-3">
+          <div className="mb-4 flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>
+              {loading
+                ? 'Searching flats...'
+                : `${properties.length} available ${
+                    properties.length === 1 ? 'property' : 'properties'
+                  } found`}
+            </span>
+          </div>
+
+          {loading ? (
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <div
+                  key={n}
+                  className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white"
+                />
+              ))}
+            </div>
+          ) : properties.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+              <p className="text-base font-bold text-slate-800">
+                No matching properties found
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Try clearing some filters or adjusting your rent budget.
+              </p>
+              <button
+                onClick={resetFilters}
+                className="mt-4 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+              >
+                Clear All Filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              {properties.map((property) => (
+                <PropertyCard key={property._id} property={property} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function PropertiesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-slate-500">
+          Loading listings...
+        </div>
+      }
+    >
+      <PropertiesCatalog />
+    </Suspense>
+  );
+}

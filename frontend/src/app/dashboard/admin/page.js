@@ -12,7 +12,6 @@ import {
   Edit3,
   Trash2,
   Eye,
-  EyeOff,
   KeyRound,
   ToggleLeft,
   ToggleRight,
@@ -25,11 +24,14 @@ import {
   BadgeDollarSign,
   FileDown,
   XCircle,
+  BellRing,
+  ShieldCheck,
 } from 'lucide-react';
 import api, { CITIES, formatBDT, resolveAssetUrl } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import PropertyFormModal from '@/components/PropertyFormModal';
 import BillProofModal from '@/components/BillProofModal';
+import PasswordChecklist, { isStrongPassword } from '@/components/PasswordChecklist';
 
 const FALLBACK_IMG =
   'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=600&q=80';
@@ -45,6 +47,9 @@ function AdminPanelContent() {
   const [owners, setOwners] = useState([]);
   const [renters, setRenters] = useState([]);
   const [admins, setAdmins] = useState([]);
+  const [pendingVerifications, setPendingVerifications] = useState([]);
+  const [verificationHistory, setVerificationHistory] = useState([]);
+  const [rejectReasonById, setRejectReasonById] = useState({});
   const [negotiations, setNegotiations] = useState([]);
   const [downloadingVoucherId, setDownloadingVoucherId] = useState(null);
   const [loadingData, setLoadingData] = useState(true);
@@ -55,9 +60,6 @@ function AdminPanelContent() {
   const [propCityFilter, setPropCityFilter] = useState('');
   const [propStatusFilter, setPropStatusFilter] = useState('');
   const [userSearch, setUserSearch] = useState('');
-
-  // Revealed password row IDs
-  const [revealedIds, setRevealedIds] = useState({});
 
   // Modals
   const [propertyModalOpen, setPropertyModalOpen] = useState(false);
@@ -108,12 +110,13 @@ function AdminPanelContent() {
   const fetchAdminData = useCallback(async () => {
     if (!user || user.role !== 'admin') return;
     try {
-      const [ovRes, propRes, invRes, userRes, negRes] = await Promise.all([
+      const [ovRes, propRes, invRes, userRes, negRes, verRes] = await Promise.all([
         api.get('/admin/overview'),
         api.get('/admin/properties'),
         api.get('/admin/invoices'),
         api.get('/admin/users'),
         api.get('/negotiations'),
+        api.get('/admin/verifications'),
       ]);
       setOverview(ovRes.data);
       setProperties(propRes.data);
@@ -122,6 +125,8 @@ function AdminPanelContent() {
       setRenters(userRes.data.renters || []);
       setAdmins(userRes.data.admins || []);
       setNegotiations(negRes.data || []);
+      setPendingVerifications(verRes.data.pending || []);
+      setVerificationHistory(verRes.data.history || []);
 
       const firstOccupied = propRes.data.find((p) => p.currentTenantId);
       if (firstOccupied && !selectedPropId) {
@@ -143,8 +148,18 @@ function AdminPanelContent() {
     setTimeout(() => setBanner(''), 4000);
   };
 
-  const toggleRevealPassword = (id) => {
-    setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  const handleVerifyUser = async (targetUserId, action) => {
+    try {
+      const note = rejectReasonById[targetUserId] || '';
+      const { data } = await api.patch(`/admin/users/${targetUserId}/verify`, {
+        action,
+        note,
+      });
+      await fetchAdminData();
+      showToast(data.message || 'Verification status updated.');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to update verification');
+    }
   };
 
   // Property Actions
@@ -215,6 +230,12 @@ function AdminPanelContent() {
     e.preventDefault();
     if (!resetTargetUser) return;
     setResetError('');
+    if (!isStrongPassword(newPasswordInput)) {
+      setResetError(
+        'Password must be at least 8 characters with uppercase, lowercase, number, and symbol.'
+      );
+      return;
+    }
     setResetLoading(true);
     try {
       await api.patch(`/admin/users/${resetTargetUser._id}/password`, {
@@ -235,6 +256,12 @@ function AdminPanelContent() {
   const handleAddAdmin = async (e) => {
     e.preventDefault();
     setAdminError('');
+    if (!isStrongPassword(adminPassword)) {
+      setAdminError(
+        'Password must be at least 8 characters with uppercase, lowercase, number, and symbol.'
+      );
+      return;
+    }
     setAdminSubmitting(true);
     try {
       await api.post('/admin/users', {
@@ -407,7 +434,7 @@ function AdminPanelContent() {
             </h3>
           </div>
           <span className="text-[11px] font-medium text-slate-500">
-            Admin-Only Visible Credentials
+            Admin User Directory
           </span>
         </div>
 
@@ -421,7 +448,7 @@ function AdminPanelContent() {
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3">Email</th>
                   <th className="px-4 py-3">Contact</th>
-                  <th className="px-4 py-3">Password (Admin Only)</th>
+                  <th className="px-4 py-3">Profile Verification</th>
                   <th className="px-4 py-3">
                     {type === 'Owners' ? 'Properties' : 'Active Rental'}
                   </th>
@@ -430,7 +457,7 @@ function AdminPanelContent() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((u) => {
-                  const isRevealed = Boolean(revealedIds[u._id]);
+                  const vStatus = u.verificationStatus || 'unverified';
                   return (
                     <tr key={u._id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3 font-bold text-slate-900">
@@ -442,27 +469,36 @@ function AdminPanelContent() {
                       <td className="px-4 py-3 font-medium text-slate-700">{u.email}</td>
                       <td className="px-4 py-3 text-slate-700">{u.phone}</td>
                       <td className="px-4 py-3">
-                        {u.hasRecoverablePassword ? (
-                          <div className="flex items-center gap-2">
-                            <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-800">
-                              {isRevealed ? u.password : '••••••••'}
-                            </code>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              vStatus === 'verified'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : vStatus === 'pending'
+                                ? 'bg-amber-100 text-amber-800'
+                                : vStatus === 'rejected'
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {vStatus}
+                          </span>
+                          {u.govtDocUrl && (
                             <button
                               type="button"
-                              onClick={() => toggleRevealPassword(u._id)}
-                              className="rounded p-1 text-slate-500 hover:bg-slate-200"
-                              title={isRevealed ? 'Hide password' : 'Show password'}
+                              onClick={() =>
+                                setActiveProof({
+                                  name: `${u.name} — ${u.govtDocType || 'Govt Document'}`,
+                                  proofUrl: u.govtDocUrl,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-50"
                             >
-                              {isRevealed ? (
-                                <EyeOff className="h-3.5 w-3.5" />
-                              ) : (
-                                <Eye className="h-3.5 w-3.5" />
-                              )}
+                              <Eye className="h-3 w-3" />
+                              Doc
                             </button>
-                          </div>
-                        ) : (
-                          <span className="italic text-slate-400">Hashed (use Reset)</span>
-                        )}
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-slate-700">
                         {type === 'Owners' ? (
@@ -549,6 +585,37 @@ function AdminPanelContent() {
         </div>
       )}
 
+      {/* Pending Verification Reminder Notification */}
+      {pendingVerifications.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3.5 shadow-sm">
+          <div className="flex items-center gap-3">
+            <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white">
+              <BellRing className="h-5 w-5 animate-pulse" />
+              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white">
+                {pendingVerifications.length}
+              </span>
+            </span>
+            <div>
+              <p className="text-sm font-extrabold text-amber-950">
+                Verification Reminder: {pendingVerifications.length} user{' '}
+                {pendingVerifications.length === 1 ? 'request' : 'requests'} waiting for approval
+              </p>
+              <p className="text-xs text-amber-800">
+                Review submitted government documents so verified owners and tenants can access
+                posting and renting.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('verifications')}
+            className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-amber-700"
+          >
+            Review Verification Requests
+          </button>
+        </div>
+      )}
+
       {/* Overview Cards */}
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -609,6 +676,12 @@ function AdminPanelContent() {
         {[
           { id: 'listings', label: 'All Listings & Rentals', icon: Building2 },
           {
+            id: 'verifications',
+            label: 'User Verification',
+            icon: BellRing,
+            badge: pendingVerifications.length,
+          },
+          {
             id: 'negotiations',
             label: `Negotiations & Vouchers (${negotiations.length})`,
             icon: BadgeDollarSign,
@@ -629,8 +702,17 @@ function AdminPanelContent() {
                   : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon
+                className={`h-4 w-4 ${
+                  tab.badge > 0 ? 'text-rose-600 animate-pulse' : ''
+                }`}
+              />
               {tab.label}
+              {tab.badge > 0 && (
+                <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                  {tab.badge}
+                </span>
+              )}
             </button>
           );
         })}
@@ -657,7 +739,7 @@ function AdminPanelContent() {
                 onChange={(e) => setPropCityFilter(e.target.value)}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500"
               >
-                <option value="">All Cities</option>
+                <option value="">All 64 Districts</option>
                 {CITIES.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -803,6 +885,207 @@ function AdminPanelContent() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB: USER VERIFICATION REQUESTS */}
+        {activeTab === 'verifications' && (
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                    <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                    Pending Profile Verifications ({pendingVerifications.length})
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Inspect each user&apos;s submitted government-verified document before approving
+                    flat posting or renting access.
+                  </p>
+                </div>
+              </div>
+
+              {pendingVerifications.length === 0 ? (
+                <div className="mt-5 rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">
+                  No pending verification requests right now.
+                </div>
+              ) : (
+                <div className="mt-5 space-y-4">
+                  {pendingVerifications.map((u) => (
+                    <div
+                      key={u._id}
+                      className="rounded-2xl border border-amber-200 bg-amber-50/40 p-5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-base font-bold text-slate-900">{u.name}</h3>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                u.role === 'landlord'
+                                  ? 'bg-slate-900 text-white'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {u.role === 'landlord' ? 'Flat Owner' : 'Tenant'}
+                            </span>
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                              Pending Review
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-600">
+                            Email: <strong>{u.email}</strong> &bull; Contact:{' '}
+                            <strong>{u.phone}</strong>
+                          </p>
+                          <p className="mt-1 text-xs text-slate-600">
+                            Document Type: <strong>{u.govtDocType || 'Govt. Document'}</strong>{' '}
+                            {u.verificationSubmittedAt && (
+                              <span className="text-slate-400">
+                                &bull; Submitted{' '}
+                                {new Date(u.verificationSubmittedAt).toLocaleString()}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+
+                        {u.govtDocUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveProof({
+                                name: `${u.name} — ${u.govtDocType || 'Govt Document'}`,
+                                proofUrl: u.govtDocUrl,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
+                          >
+                            <Eye className="h-4 w-4 text-emerald-600" />
+                            View Govt. Document
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-amber-200/70 pt-3.5">
+                        <input
+                          type="text"
+                          value={rejectReasonById[u._id] || ''}
+                          onChange={(e) =>
+                            setRejectReasonById((prev) => ({ ...prev, [u._id]: e.target.value }))
+                          }
+                          placeholder="Optional rejection reason (if rejecting)..."
+                          className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-emerald-500"
+                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyUser(u._id, 'reject')}
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyUser(u._id, 'approve')}
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Approve &amp; Verify User
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {verificationHistory.length > 0 && (
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Reviewed Verifications ({verificationHistory.length})
+                  </h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
+                      <tr>
+                        <th className="px-4 py-3">User</th>
+                        <th className="px-4 py-3">Role</th>
+                        <th className="px-4 py-3">Document</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {verificationHistory.map((u) => (
+                        <tr key={u._id} className="hover:bg-slate-50">
+                          <td className="px-4 py-3">
+                            <p className="font-bold text-slate-900">{u.name}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {u.email} &bull; {u.phone}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3 capitalize text-slate-700">
+                            {u.role === 'landlord' ? 'Flat Owner' : 'Tenant'}
+                          </td>
+                          <td className="px-4 py-3">
+                            {u.govtDocUrl ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveProof({
+                                    name: `${u.name} — ${u.govtDocType || 'Govt Document'}`,
+                                    proofUrl: u.govtDocUrl,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700"
+                              >
+                                <Eye className="h-3 w-3" />
+                                {u.govtDocType || 'View Doc'}
+                              </button>
+                            ) : (
+                              <span className="text-slate-400">{u.govtDocType || 'Pre-verified'}</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                u.verificationStatus === 'verified'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-rose-100 text-rose-700'
+                              }`}
+                            >
+                              {u.verificationStatus}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            {u.verificationStatus === 'rejected' ? (
+                              <button
+                                type="button"
+                                onClick={() => handleVerifyUser(u._id, 'approve')}
+                                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                              >
+                                Approve
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleVerifyUser(u._id, 'reject')}
+                                className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                              >
+                                Revoke
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -1333,17 +1616,18 @@ function AdminPanelContent() {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Password (min 6 chars)
+                      Password (min 8 chars, upper, lower, number &amp; symbol)
                     </label>
                     <input
                       type="password"
                       required
-                      minLength={6}
+                      minLength={8}
                       value={adminPassword}
                       onChange={(e) => setAdminPassword(e.target.value)}
-                      placeholder="Create admin password"
+                      placeholder="e.g. Admin@2026"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-emerald-500"
                     />
+                    <PasswordChecklist password={adminPassword} />
                   </div>
 
                   <button
@@ -1371,14 +1655,13 @@ function AdminPanelContent() {
                         <th className="px-4 py-3">Name</th>
                         <th className="px-4 py-3">Email</th>
                         <th className="px-4 py-3">Contact</th>
-                        <th className="px-4 py-3">Password</th>
+                        <th className="px-4 py-3">Status</th>
                         <th className="px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {admins.map((a) => {
                         const isSelf = a._id === user.id;
-                        const isRevealed = Boolean(revealedIds[a._id]);
                         return (
                           <tr key={a._id} className="hover:bg-slate-50">
                             <td className="px-4 py-3 font-bold text-slate-900">
@@ -1392,26 +1675,9 @@ function AdminPanelContent() {
                             <td className="px-4 py-3 text-slate-700">{a.email}</td>
                             <td className="px-4 py-3 text-slate-700">{a.phone}</td>
                             <td className="px-4 py-3">
-                              {a.hasRecoverablePassword ? (
-                                <div className="flex items-center gap-1.5">
-                                  <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs">
-                                    {isRevealed ? a.password : '••••••••'}
-                                  </code>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleRevealPassword(a._id)}
-                                    className="rounded p-1 text-slate-500 hover:bg-slate-200"
-                                  >
-                                    {isRevealed ? (
-                                      <EyeOff className="h-3.5 w-3.5" />
-                                    ) : (
-                                      <Eye className="h-3.5 w-3.5" />
-                                    )}
-                                  </button>
-                                </div>
-                              ) : (
-                                <span className="italic text-slate-400">Hashed</span>
-                              )}
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                                Active Admin
+                              </span>
                             </td>
                             <td className="px-4 py-3 text-right">
                               {!isSelf && (
@@ -1504,15 +1770,18 @@ function AdminPanelContent() {
               </div>
             )}
             <form onSubmit={handleResetPassword} className="mt-4 space-y-4">
-              <input
-                type="text"
-                required
-                minLength={6}
-                value={newPasswordInput}
-                onChange={(e) => setNewPasswordInput(e.target.value)}
-                placeholder="New password (min 6 characters)"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
-              />
+              <div>
+                <input
+                  type="text"
+                  required
+                  minLength={8}
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                  placeholder="New strong password (e.g. User@2026)"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
+                />
+                <PasswordChecklist password={newPasswordInput} />
+              </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"

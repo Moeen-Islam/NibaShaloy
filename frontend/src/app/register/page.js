@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { UserPlus, Home, Building2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import PasswordChecklist, { isStrongPassword } from '@/components/PasswordChecklist';
 
 function RegisterFormContent() {
   const { register } = useAuth();
@@ -23,6 +24,12 @@ function RegisterFormContent() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (!isStrongPassword(password)) {
+      setError(
+        'Password must be at least 8 characters and include uppercase, lowercase, number, and symbol.'
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       const user = await register({ name, email, phone, password, role });
@@ -130,17 +137,18 @@ function RegisterFormContent() {
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              Password (min 6 characters)
+              Password (min 8 chars, upper, lower, number &amp; symbol)
             </label>
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Create a strong password"
+              placeholder="e.g. Dhaka@2026"
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
             />
+            <PasswordChecklist password={password} />
           </div>
 
           <button

@@ -35,17 +35,37 @@ export default function HomePage() {
       : '/dashboard/tenant';
 
   useEffect(() => {
+    let active = true;
+    try {
+      const cached = sessionStorage.getItem('nibashaloy_featured');
+      if (cached) {
+        setFeatured(JSON.parse(cached));
+        setLoading(false);
+      }
+    } catch {
+      // ignore
+    }
+
     const loadFeatured = async () => {
       try {
         const { data } = await api.get('/properties?limit=6');
+        if (!active) return;
         setFeatured(data);
+        try {
+          sessionStorage.setItem('nibashaloy_featured', JSON.stringify(data));
+        } catch {
+          // ignore
+        }
       } catch {
-        setFeatured([]);
+        if (active) setFeatured((prev) => (prev.length ? prev : []));
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     loadFeatured();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleQuickSearch = (e) => {
@@ -70,7 +90,7 @@ export default function HomePage() {
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3.5 py-1 text-xs font-semibold text-emerald-300">
               <MapPin className="h-3.5 w-3.5" />
-              Dhaka &bull; Khulna &bull; Chattogram
+              All 64 Districts of Bangladesh
             </span>
             <h1 className="mt-5 text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
               Find Your Next Home,{' '}
@@ -91,14 +111,14 @@ export default function HomePage() {
             <div className="grid gap-3 sm:grid-cols-4">
               <div>
                 <label className="mb-1 block px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  City
+                  District / Area (64 Districts)
                 </label>
                 <select
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-emerald-500"
                 >
-                  <option value="">All Cities</option>
+                  <option value="">All 64 Districts</option>
                   {CITIES.map((c) => (
                     <option key={c} value={c}>
                       {c}

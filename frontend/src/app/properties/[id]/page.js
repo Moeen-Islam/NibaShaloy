@@ -69,15 +69,19 @@ export default function PropertyDetailPage() {
     e.preventDefault();
     setBidError('');
     setBidSuccess('');
+
+    if (!bidDocument) {
+      setBidError('Please upload your NID or a valid government-verified document (required).');
+      return;
+    }
+
     setBidSubmitting(true);
     try {
       const formData = new FormData();
       formData.append('propertyId', property._id);
       formData.append('offeredRent', offeredRent);
       formData.append('message', bidMessage);
-      if (bidDocument) {
-        formData.append('document', bidDocument);
-      }
+      formData.append('document', bidDocument);
       await api.post('/negotiations', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
@@ -348,80 +352,105 @@ export default function PropertyDetailPage() {
                   <BadgeDollarSign className="h-4 w-4 text-emerald-600" />
                   Place Negotiated Rent Bid
                 </h3>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  After negotiating with the owner, submit your agreed rent offer (BDT/month) and
-                  attach your verification document (NID / ID).
-                </p>
-
-                {bidError && (
-                  <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">
-                    {bidError}
-                  </div>
-                )}
-                {bidSuccess && (
-                  <div className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
-                    {bidSuccess}{' '}
-                    <Link href="/dashboard/tenant?tab=negotiations" className="font-bold underline">
-                      Track bid
+                {user.verificationStatus !== 'verified' ? (
+                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                    <p className="font-bold">Profile Verification Required</p>
+                    <p className="mt-1">
+                      You must verify your profile with a valid government document (and get Admin
+                      approval) before bidding or renting a flat.
+                    </p>
+                    <Link
+                      href="/profile"
+                      className="mt-2 inline-block font-bold text-emerald-700 underline"
+                    >
+                      Go to Profile &amp; Verify &rarr;
                     </Link>
                   </div>
+                ) : (
+                  <>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      After negotiating with the owner, submit your agreed rent offer (BDT/month) and
+                      attach your NID or valid government-verified document (required).
+                    </p>
+
+                    {bidError && (
+                      <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">
+                        {bidError}
+                      </div>
+                    )}
+                    {bidSuccess && (
+                      <div className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                        {bidSuccess}{' '}
+                        <Link href="/dashboard/tenant?tab=negotiations" className="font-bold underline">
+                          Track bid
+                        </Link>
+                      </div>
+                    )}
+
+                    <form onSubmit={handleSubmitBid} className="mt-3 space-y-3">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                          Negotiated Rent Bid (BDT / month)
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min="1"
+                          value={offeredRent}
+                          onChange={(e) => setOfferedRent(e.target.value)}
+                          placeholder={`e.g. ${Math.max(1000, property.monthlyRent - 4000)}`}
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                          Note for Owner (optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={bidMessage}
+                          onChange={(e) => setBidMessage(e.target.value)}
+                          placeholder="e.g. Agreed after chat for 22,000/month"
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-emerald-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                          Necessary Document (NID / Valid Govt. Verified Document){' '}
+                          <span className="text-rose-600">*</span>
+                        </label>
+                        <label
+                          className={`flex cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-xs hover:border-emerald-500 ${
+                            bidDocument
+                              ? 'border-emerald-400 bg-emerald-50/50 text-emerald-800'
+                              : 'border-slate-300 bg-slate-50 text-slate-600'
+                          }`}
+                        >
+                          <Upload className="h-3.5 w-3.5 text-emerald-600" />
+                          <span className="truncate">
+                            {bidDocument ? bidDocument.name : 'Upload NID or Govt. Verified Doc (Required)'}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => setBidDocument(e.target.files?.[0] || null)}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={bidSubmitting}
+                        className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+                      >
+                        {bidSubmitting ? 'Submitting Bid...' : 'Submit Negotiated Bid'}
+                      </button>
+                    </form>
+                  </>
                 )}
-
-                <form onSubmit={handleSubmitBid} className="mt-3 space-y-3">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                      Negotiated Rent Bid (BDT / month)
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min="1"
-                      value={offeredRent}
-                      onChange={(e) => setOfferedRent(e.target.value)}
-                      placeholder={`e.g. ${Math.max(1000, property.monthlyRent - 4000)}`}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                      Note for Owner (optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={bidMessage}
-                      onChange={(e) => setBidMessage(e.target.value)}
-                      placeholder="e.g. Agreed after chat for 22,000/month"
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                      Necessary Document (NID / Job or Student ID)
-                    </label>
-                    <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600 hover:border-emerald-500">
-                      <Upload className="h-3.5 w-3.5 text-emerald-600" />
-                      <span className="truncate">
-                        {bidDocument ? bidDocument.name : 'Upload image or PDF'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*,application/pdf"
-                        onChange={(e) => setBidDocument(e.target.files?.[0] || null)}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={bidSubmitting}
-                    className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-                  >
-                    {bidSubmitting ? 'Submitting Bid...' : 'Submit Negotiated Bid'}
-                  </button>
-                </form>
               </div>
             )}
           </div>

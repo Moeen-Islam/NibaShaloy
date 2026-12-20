@@ -20,6 +20,7 @@ import api, { formatBDT, resolveAssetUrl } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import BillProofModal from '@/components/BillProofModal';
 import ChatPanel from '@/components/ChatPanel';
+import ProfileVerificationBanner from '@/components/ProfileVerificationBanner';
 
 const FALLBACK_IMG =
   'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=900&q=80';
@@ -96,9 +97,16 @@ function TenantDashboardContent() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
-            Tenant Portal
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+              Tenant Portal
+            </span>
+            {user.verificationStatus === 'verified' && (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                Verified Profile
+              </span>
+            )}
+          </div>
           <h1 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
             Welcome, {user.name}
           </h1>
@@ -111,6 +119,8 @@ function TenantDashboardContent() {
           Browse Available Flats
         </Link>
       </div>
+
+      <ProfileVerificationBanner roleLabel="tenant" />
 
       {/* Quick Summary Cards */}
       <div className="mt-6 grid gap-4 sm:grid-cols-3">

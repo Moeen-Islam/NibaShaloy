@@ -2,18 +2,28 @@
 
 import { Suspense, useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Filter, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
-import api, { AMENITY_OPTIONS, CITIES } from '@/lib/api';
+import { Filter, RotateCcw, Search, SlidersHorizontal, ArrowUpDown } from 'lucide-react';
+import api, { AMENITY_OPTIONS, DISTRICTS } from '@/lib/api';
 import PropertyCard from '@/components/PropertyCard';
+
+const PRICE_PRESETS = [
+  { label: 'Any Price', min: '', max: '' },
+  { label: 'Under ৳15k', min: '', max: '15000' },
+  { label: '৳15k – ৳25k', min: '15000', max: '25000' },
+  { label: '৳25k – ৳40k', min: '25000', max: '40000' },
+  { label: '৳40k+', min: '40000', max: '' },
+];
 
 function PropertiesCatalog() {
   const searchParams = useSearchParams();
 
   const [city, setCity] = useState(searchParams.get('city') || '');
+  const [area, setArea] = useState(searchParams.get('area') || '');
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [minRent, setMinRent] = useState(searchParams.get('minRent') || '');
   const [maxRent, setMaxRent] = useState(searchParams.get('maxRent') || '');
   const [bedrooms, setBedrooms] = useState(searchParams.get('bedrooms') || '');
+  const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
   const [selectedAmenities, setSelectedAmenities] = useState([]);
 
   const [properties, setProperties] = useState([]);
@@ -25,10 +35,12 @@ function PropertiesCatalog() {
     try {
       const params = new URLSearchParams();
       if (city) params.set('city', city);
+      if (area.trim()) params.set('area', area.trim());
       if (search.trim()) params.set('search', search.trim());
       if (minRent) params.set('minRent', minRent);
       if (maxRent) params.set('maxRent', maxRent);
       if (bedrooms) params.set('bedrooms', bedrooms);
+      if (sort && sort !== 'newest') params.set('sort', sort);
       if (selectedAmenities.length > 0) {
         params.set('amenities', selectedAmenities.join(','));
       }
@@ -40,10 +52,13 @@ function PropertiesCatalog() {
     } finally {
       setLoading(false);
     }
-  }, [city, search, minRent, maxRent, bedrooms, selectedAmenities]);
+  }, [city, area, search, minRent, maxRent, bedrooms, sort, selectedAmenities]);
 
   useEffect(() => {
-    fetchProperties();
+    const timer = setTimeout(() => {
+      fetchProperties();
+    }, 220);
+    return () => clearTimeout(timer);
   }, [fetchProperties]);
 
   const toggleAmenity = (amenity) => {
@@ -54,10 +69,12 @@ function PropertiesCatalog() {
 
   const resetFilters = () => {
     setCity('');
+    setArea('');
     setSearch('');
     setMinRent('');
     setMaxRent('');
     setBedrooms('');
+    setSort('newest');
     setSelectedAmenities([]);
   };
 
@@ -69,7 +86,8 @@ function PropertiesCatalog() {
             Browse Available Properties
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Showing verified available flats across Dhaka, Khulna, and Chattogram.
+            Filter verified available flats across all 64 districts of Bangladesh by area and
+            monthly rent budget.
           </p>
         </div>
 
@@ -82,7 +100,73 @@ function PropertiesCatalog() {
         </button>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-4">
+      {/* Quick Top Filter Bar (District + Area + Price Sort) */}
+      <div className="mt-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-4">
+        <div>
+          <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            District / Area (64 Districts)
+          </label>
+          <select
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 outline-none focus:border-emerald-500"
+          >
+            <option value="">All 64 Districts</option>
+            {DISTRICTS.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            Neighborhood / Sub-area
+          </label>
+          <input
+            type="text"
+            value={area}
+            onChange={(e) => setArea(e.target.value)}
+            placeholder="e.g. Zindabazar, Dhanmondi"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            Max Price (BDT / Month)
+          </label>
+          <input
+            type="number"
+            min="0"
+            value={maxRent}
+            onChange={(e) => setMaxRent(e.target.value)}
+            placeholder="e.g. 25000"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            Sort Results
+          </label>
+          <div className="relative">
+            <ArrowUpDown className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm font-medium text-slate-800 outline-none focus:border-emerald-500"
+            >
+              <option value="newest">Newest First</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-8 lg:grid-cols-4">
         {/* Filter Sidebar */}
         <aside
           className={`${
@@ -92,7 +176,7 @@ function PropertiesCatalog() {
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Filter className="h-4 w-4 text-emerald-600" />
-              Filters
+              Detailed Filters
             </h2>
             <button
               onClick={resetFilters}
@@ -105,7 +189,7 @@ function PropertiesCatalog() {
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              Search Area or Title
+              Search Keyword
             </label>
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -113,7 +197,7 @@ function PropertiesCatalog() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="e.g. Dhanmondi, Khulshi"
+                placeholder="Title, road, or keyword..."
                 className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-500"
               />
             </div>
@@ -121,17 +205,17 @@ function PropertiesCatalog() {
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              City
+              District (All 64 Districts)
             </label>
             <select
               value={city}
               onChange={(e) => setCity(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500"
             >
-              <option value="">All Cities</option>
-              {CITIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+              <option value="">All 64 Districts</option>
+              {DISTRICTS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
                 </option>
               ))}
             </select>
@@ -139,11 +223,12 @@ function PropertiesCatalog() {
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              Monthly Rent Range (BDT)
+              Price Filter (Monthly Rent BDT)
             </label>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="number"
+                min="0"
                 value={minRent}
                 onChange={(e) => setMinRent(e.target.value)}
                 placeholder="Min ৳"
@@ -151,11 +236,34 @@ function PropertiesCatalog() {
               />
               <input
                 type="number"
+                min="0"
                 value={maxRent}
                 onChange={(e) => setMaxRent(e.target.value)}
                 placeholder="Max ৳"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-500"
               />
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {PRICE_PRESETS.map((preset) => {
+                const isSelected = minRent === preset.min && maxRent === preset.max;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setMinRent(preset.min);
+                      setMaxRent(preset.max);
+                    }}
+                    className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                      isSelected
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -215,13 +323,13 @@ function PropertiesCatalog() {
 
         {/* Results Grid */}
         <div className="lg:col-span-3">
-          <div className="mb-4 flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-500">
             <span>
               {loading
                 ? 'Searching flats...'
                 : `${properties.length} available ${
                     properties.length === 1 ? 'property' : 'properties'
-                  } found`}
+                  } found${city ? ` in ${city}` : ''}`}
             </span>
           </div>
 
@@ -237,10 +345,10 @@ function PropertiesCatalog() {
           ) : properties.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
               <p className="text-base font-bold text-slate-800">
-                No matching properties found
+                No matching properties found{city ? ` in ${city}` : ''}
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                Try clearing some filters or adjusting your rent budget.
+                Try choosing another district or widening your monthly rent price range.
               </p>
               <button
                 onClick={resetFilters}

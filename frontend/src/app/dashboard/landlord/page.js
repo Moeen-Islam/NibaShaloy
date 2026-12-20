@@ -27,6 +27,7 @@ import { useAuth } from '@/context/AuthContext';
 import PropertyFormModal from '@/components/PropertyFormModal';
 import BillProofModal from '@/components/BillProofModal';
 import ChatPanel from '@/components/ChatPanel';
+import ProfileVerificationBanner from '@/components/ProfileVerificationBanner';
 
 const FALLBACK_IMG =
   'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=600&q=80';
@@ -289,29 +290,46 @@ function LandlordDashboardContent() {
     .filter((inv) => inv.status === 'unpaid' || inv.status === 'overdue')
     .reduce((sum, inv) => sum + inv.totalAmount, 0);
 
+  const isVerifiedOwner = user.verificationStatus === 'verified';
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
-            Landlord Command Center
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+              Landlord Command Center
+            </span>
+            {isVerifiedOwner && (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                Verified Profile
+              </span>
+            )}
+          </div>
           <h1 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
             Welcome, {user.name}
           </h1>
         </div>
         <button
           onClick={() => {
+            if (!isVerifiedOwner) {
+              showToast('Please verify your profile with a valid government document first.');
+              return;
+            }
             setEditingProperty(null);
             setPropertyModalOpen(true);
           }}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+          disabled={!isVerifiedOwner}
+          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+          title={!isVerifiedOwner ? 'Admin verification required before posting flats' : undefined}
         >
           <Plus className="h-4 w-4" />
           Add Property
         </button>
       </div>
+
+      <ProfileVerificationBanner roleLabel="flat owner" />
 
       {banner && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">

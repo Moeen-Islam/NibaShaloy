@@ -21,10 +21,10 @@ export default function Footer() {
 
           <div>
             <h3 className="text-sm font-semibold uppercase tracking-wider text-white">
-              Active Cities
+              Popular Districts
             </h3>
             <ul className="mt-3 space-y-2 text-sm">
-              {['Dhaka', 'Chattogram', 'Khulna'].map((city) => (
+              {['Dhaka', 'Sylhet', 'Chattogram', 'Khulna', 'Rajbari'].map((city) => (
                 <li key={city}>
                   <Link
                     href={`/properties?city=${city}`}

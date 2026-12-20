@@ -178,7 +178,9 @@ export default function PropertyFormModal({ isOpen, onClose, onSaved, editingPro
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">City</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                District (All 64 Districts)
+              </label>
               <select
                 value={city}
                 onChange={(e) => setCity(e.target.value)}

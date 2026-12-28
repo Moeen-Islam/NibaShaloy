@@ -9,6 +9,7 @@ const upload = require('../middleware/upload');
 const { encryptPassword } = require('../utils/passwordCrypto');
 const { sendPasswordResetEmail } = require('../utils/mailer');
 const { validateStrongPassword } = require('../utils/passwordPolicy');
+const { validatePhoneNumber } = require('../utils/phonePolicy');
 
 const router = express.Router();
 
@@ -50,6 +51,11 @@ router.post('/register', upload.single('document'), async (req, res) => {
       return res.status(400).json({ message: 'Role must be either tenant or landlord' });
     }
 
+    const phoneCheck = validatePhoneNumber(phone);
+    if (!phoneCheck.valid) {
+      return res.status(400).json({ message: phoneCheck.message });
+    }
+
     const passCheck = validateStrongPassword(password);
     if (!passCheck.valid) {
       return res.status(400).json({ message: passCheck.message });
@@ -72,7 +78,7 @@ router.post('/register', upload.single('document'), async (req, res) => {
       email: normalizedEmail,
       passwordHash,
       encryptedPassword,
-      phone: phone.trim(),
+      phone: phoneCheck.cleaned,
       role,
       isVerified: false,
       verificationStatus: hasDoc ? 'pending' : 'unverified',

@@ -111,7 +111,7 @@ router.get('/', async (req, res) => {
 
     const properties = await Property.find(query)
       .select('-description')
-      .populate('landlordId', 'name')
+      .populate('landlordId', 'name verificationStatus')
       .sort(sortObj)
       .limit(maxLimit)
       .lean();
@@ -153,7 +153,7 @@ router.get('/my-rental', protect, requireRole('tenant'), async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const property = await Property.findById(req.params.id)
-      .populate('landlordId', 'name email phone')
+      .populate('landlordId', 'name email phone verificationStatus')
       .populate('currentTenantId', 'name email phone');
 
     if (!property) {

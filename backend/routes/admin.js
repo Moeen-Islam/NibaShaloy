@@ -7,6 +7,7 @@ const Negotiation = require('../models/Negotiation');
 const { protect, requireRole } = require('../middleware/auth');
 const { encryptPassword } = require('../utils/passwordCrypto');
 const { validateStrongPassword } = require('../utils/passwordPolicy');
+const { validatePhoneNumber } = require('../utils/phonePolicy');
 
 const router = express.Router();
 
@@ -200,6 +201,11 @@ router.post('/users', async (req, res) => {
       return res.status(400).json({ message: 'Invalid role specified' });
     }
 
+    const phoneCheck = validatePhoneNumber(phone);
+    if (!phoneCheck.valid) {
+      return res.status(400).json({ message: phoneCheck.message });
+    }
+
     const passCheck = validateStrongPassword(password);
     if (!passCheck.valid) {
       return res.status(400).json({ message: passCheck.message });
@@ -218,7 +224,7 @@ router.post('/users', async (req, res) => {
     const created = await User.create({
       name: name.trim(),
       email: normalizedEmail,
-      phone: phone.trim(),
+      phone: phoneCheck.cleaned,
       role,
       passwordHash,
       encryptedPassword,

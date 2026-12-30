@@ -9,7 +9,7 @@ Express.js + MongoDB (Mongoose) REST API for **Nibashaloy**, a two-sided rental 
 - **Runtime & Framework:** Node.js, Express.js (`^4.21.2`)
 - **Database:** MongoDB with Mongoose (`^8.9.5`)
 - **Auth & Security:** JWT (`jsonwebtoken`), `bcryptjs`, AES-256-GCM credential helper
-- **File Uploads:** `multer` (local disk storage under `/uploads`)
+- **File Uploads:** `multer` (local disk storage; verification documents use MongoDB GridFS on Vercel)
 - **PDF Generation:** `pdfkit` (Official Negotiation Voucher PDFs)
 - **Other:** `cors`, `dotenv`, `nodemon` (dev)
 

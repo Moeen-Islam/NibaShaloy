@@ -10,6 +10,7 @@ const { encryptPassword } = require('../utils/passwordCrypto');
 const { sendPasswordResetEmail } = require('../utils/mailer');
 const { validateStrongPassword } = require('../utils/passwordPolicy');
 const { validatePhoneNumber } = require('../utils/phonePolicy');
+const { persistVerificationDocument } = require('../utils/verificationDocuments');
 
 const router = express.Router();
 
@@ -73,6 +74,10 @@ router.post('/register', upload.single('document'), async (req, res) => {
 
     const hasDoc = Boolean(req.file);
 
+    if (hasDoc) {
+      await persistVerificationDocument(req.file);
+    }
+
     const user = await User.create({
       name: name.trim(),
       email: normalizedEmail,
@@ -117,6 +122,8 @@ router.post('/submit-verification', protect, upload.single('document'), async (r
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
+
+    await persistVerificationDocument(req.file);
 
     user.govtDocType = (govtDocType || 'National ID (NID)').trim();
     user.govtDocUrl = `/uploads/${req.file.filename}`;

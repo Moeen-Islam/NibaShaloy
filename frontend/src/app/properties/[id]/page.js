@@ -15,6 +15,7 @@ import {
   User as UserIcon,
   BadgeDollarSign,
   Upload,
+  ShieldCheck,
 } from 'lucide-react';
 import api, { formatBDT, resolveAssetUrl } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -308,24 +309,49 @@ export default function PropertyDetailPage() {
                   <UserIcon className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-slate-900">
-                    {property.landlordId?.name || 'Verified Owner'}
+                  <p className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                    {property.landlordId?.name || 'Property Owner'}
+                    {property.landlordId?.verificationStatus === 'verified' && (
+                      <span
+                        title="Admin checked this owner's government ID (NID, Passport, or Driving License)"
+                        className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
+                      >
+                        <ShieldCheck className="h-3 w-3" />
+                        ID Verified
+                      </span>
+                    )}
                   </p>
                   <p className="text-xs text-emerald-600">Direct Landlord &bull; Zero Broker</p>
                 </div>
               </div>
 
-              <div className="mt-4 space-y-2 rounded-xl bg-slate-50 p-3.5 text-xs text-slate-600">
+              <p className="mt-2.5 text-[11px] leading-relaxed text-slate-500">
+                {property.landlordId?.verificationStatus === 'verified'
+                  ? 'Identity verified by Admin using a government-issued ID (NID, Passport, or Driving License). Properties are not physically inspected.'
+                  : 'Owner identity verification is pending Admin document review.'}
+              </p>
+
+              <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3.5 text-xs text-slate-600">
                 {property.landlordId?.phone && (
                   <p className="flex items-center gap-2">
-                    <Phone className="h-3.5 w-3.5 text-slate-400" />
-                    {property.landlordId.phone}
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <a
+                      href={`tel:${property.landlordId.phone.replace(/[^\d+]/g, '')}`}
+                      className="font-medium text-slate-700 transition hover:text-emerald-700 hover:underline"
+                    >
+                      {property.landlordId.phone}
+                    </a>
                   </p>
                 )}
                 {property.landlordId?.email && (
                   <p className="flex items-center gap-2">
-                    <Mail className="h-3.5 w-3.5 text-slate-400" />
-                    {property.landlordId.email}
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <a
+                      href={`mailto:${property.landlordId.email}`}
+                      className="truncate font-medium text-slate-700 transition hover:text-emerald-700 hover:underline"
+                    >
+                      {property.landlordId.email}
+                    </a>
                   </p>
                 )}
               </div>

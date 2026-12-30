@@ -58,13 +58,39 @@ export default function Footer() {
                   Member Login
                 </Link>
               </li>
+              <li>
+                <Link href="/contact" className="text-slate-400 transition hover:text-emerald-400">
+                  Contact &amp; Support
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy" className="text-slate-400 transition hover:text-emerald-400">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="text-slate-400 transition hover:text-emerald-400">
+                  Terms of Service
+                </Link>
+              </li>
             </ul>
           </div>
         </div>
 
         <div className="mt-10 border-t border-slate-800 pt-6 text-center text-xs text-slate-500 sm:flex sm:items-center sm:justify-between sm:text-left">
           <p>&copy; {new Date().getFullYear()} Nibashaloy. All rights reserved.</p>
-          <p className="mt-2 sm:mt-0">Dhaka &bull; Khulna &bull; Chattogram</p>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-4 sm:mt-0">
+            <Link href="/privacy" className="hover:text-emerald-400">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-emerald-400">
+              Terms
+            </Link>
+            <Link href="/contact" className="hover:text-emerald-400">
+              Contact
+            </Link>
+            <span>Dhaka &bull; Khulna &bull; Chattogram</span>
+          </div>
         </div>
       </div>
     </footer>

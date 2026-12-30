@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState, useCallback } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Filter, RotateCcw, Search, SlidersHorizontal, ArrowUpDown } from 'lucide-react';
 import api, { AMENITY_OPTIONS, DISTRICTS } from '@/lib/api';
 import PropertyCard from '@/components/PropertyCard';
@@ -15,6 +15,7 @@ const PRICE_PRESETS = [
 ];
 
 function PropertiesCatalog() {
+  const router = useRouter();
   const searchParams = useSearchParams();
 
   const [city, setCity] = useState(searchParams.get('city') || '');
@@ -29,6 +30,17 @@ function PropertiesCatalog() {
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+
+  // Sync URL query params (e.g. clicking footer district links while already on /properties)
+  useEffect(() => {
+    setCity(searchParams.get('city') || '');
+    setArea(searchParams.get('area') || '');
+    setSearch(searchParams.get('search') || '');
+    setMinRent(searchParams.get('minRent') || '');
+    setMaxRent(searchParams.get('maxRent') || '');
+    setBedrooms(searchParams.get('bedrooms') || '');
+    setSort(searchParams.get('sort') || 'newest');
+  }, [searchParams]);
 
   const fetchProperties = useCallback(async () => {
     setLoading(true);
@@ -76,6 +88,7 @@ function PropertiesCatalog() {
     setBedrooms('');
     setSort('newest');
     setSelectedAmenities([]);
+    router.replace('/properties');
   };
 
   return (
@@ -86,8 +99,9 @@ function PropertiesCatalog() {
             Browse Available Properties
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Filter verified available flats across all 64 districts of Bangladesh by area and
-            monthly rent budget.
+            Filter available flats across all 64 districts of Bangladesh by area and monthly rent
+            budget. Landlords are identity-verified via Admin review of their NID, Passport, or
+            Driving License.
           </p>
         </div>
 

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { KeyRound, Mail, ShieldCheck, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import api from '@/lib/api';
 import PasswordChecklist, { isStrongPassword } from '@/components/PasswordChecklist';
+import PasswordInput from '@/components/PasswordInput';
 
 export default function ForgotPasswordPage() {
   const [step, setStep] = useState(1); // 1 = enter email, 2 = enter 6-digit email code & new password, 3 = success
@@ -145,14 +146,13 @@ export default function ForgotPasswordPage() {
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                 New Password (min 8 chars, upper, lower, number &amp; symbol)
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="e.g. Dhaka@2026"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
+                autoComplete="new-password"
               />
               <PasswordChecklist password={newPassword} />
             </div>
@@ -161,14 +161,13 @@ export default function ForgotPasswordPage() {
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                 Confirm New Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter new password"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
+                autoComplete="new-password"
               />
             </div>
 

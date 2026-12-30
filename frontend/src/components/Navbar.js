@@ -110,11 +110,11 @@ export default function Navbar() {
                   {user.name}
                   {isVerified && (
                     <span
-                      title="Verified Profile"
+                      title="Identity Verified: Admin checked your government ID (NID, Passport, or Driving License)"
                       className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700"
                     >
                       <ShieldCheck className="h-3 w-3" />
-                      Verified
+                      ID Verified
                     </span>
                   )}
                 </p>
@@ -223,8 +223,11 @@ export default function Navbar() {
                 >
                   <span>My Profile</span>
                   {isVerified ? (
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                      Verified
+                    <span
+                      title="Identity Verified: Admin checked your government ID (NID, Passport, or Driving License)"
+                      className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
+                    >
+                      ID Verified
                     </span>
                   ) : (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">

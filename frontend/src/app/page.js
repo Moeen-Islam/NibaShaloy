@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -13,6 +13,7 @@ import {
   Building2,
   CheckCircle2,
   Home as HomeIcon,
+  RotateCcw,
 } from 'lucide-react';
 import api, { CITIES } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -26,6 +27,7 @@ export default function HomePage() {
   const [maxRent, setMaxRent] = useState('');
   const [featured, setFeatured] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
 
   const portalHref =
     user?.role === 'admin'
@@ -34,39 +36,75 @@ export default function HomePage() {
       ? '/dashboard/landlord'
       : '/dashboard/tenant';
 
+  const loadFeatured = useCallback(async (isActive = () => true) => {
+    setFetchError('');
+    try {
+      const { data } = await api.get('/properties?limit=6');
+      if (!isActive()) return;
+      const list = Array.isArray(data) ? data : [];
+      setFeatured(list);
+      if (list.length > 0) {
+        try {
+          sessionStorage.setItem('nibashaloy_featured', JSON.stringify(list));
+        } catch {
+          // ignore
+        }
+      } else {
+        try {
+          sessionStorage.removeItem('nibashaloy_featured');
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      // Retry once after brief delay in case backend is waking from cold start
+      await new Promise((r) => setTimeout(r, 1200));
+      if (!isActive()) return;
+      try {
+        const { data } = await api.get('/properties?limit=6');
+        if (!isActive()) return;
+        const list = Array.isArray(data) ? data : [];
+        setFeatured(list);
+        if (list.length > 0) {
+          try {
+            sessionStorage.setItem('nibashaloy_featured', JSON.stringify(list));
+          } catch {
+            // ignore
+          }
+        }
+      } catch {
+        if (isActive()) {
+          setFeatured((prev) => (prev.length ? prev : []));
+          setFetchError('Could not connect to the listings server. Please try again.');
+        }
+      }
+    } finally {
+      if (isActive()) setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     try {
       const cached = sessionStorage.getItem('nibashaloy_featured');
       if (cached) {
-        setFeatured(JSON.parse(cached));
-        setLoading(false);
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setFeatured(parsed);
+          setLoading(false);
+        } else {
+          sessionStorage.removeItem('nibashaloy_featured');
+        }
       }
     } catch {
       // ignore
     }
 
-    const loadFeatured = async () => {
-      try {
-        const { data } = await api.get('/properties?limit=6');
-        if (!active) return;
-        setFeatured(data);
-        try {
-          sessionStorage.setItem('nibashaloy_featured', JSON.stringify(data));
-        } catch {
-          // ignore
-        }
-      } catch {
-        if (active) setFeatured((prev) => (prev.length ? prev : []));
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    loadFeatured();
+    loadFeatured(() => active);
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadFeatured]);
 
   const handleQuickSearch = (e) => {
     e.preventDefault();
@@ -97,9 +135,9 @@ export default function HomePage() {
               <span className="text-emerald-400">Zero Broker Fees</span>
             </h1>
             <p className="mt-5 text-base leading-relaxed text-slate-300 sm:text-lg">
-              Nibashaloy connects tenants directly with verified landlords across Bangladesh&apos;s
-              major cities—and simplifies every month after move-in with itemized rent &amp; utility
-              invoicing.
+              Nibashaloy connects tenants directly with ID-verified landlords (checked by Admin via
+              NID, Passport, or Driving License) across Bangladesh—and simplifies every month after
+              move-in with itemized rent &amp; utility invoicing.
             </p>
           </div>
 
@@ -172,15 +210,19 @@ export default function HomePage() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-600">
-              Verified Availability
+              ID-Verified Landlords
             </p>
             <h2 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
               Featured Available Flats
             </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              &ldquo;Verified&rdquo; means an Admin checked the owner&apos;s government ID (NID,
+              Passport, or Driving License); flats are self-posted and not physically inspected.
+            </p>
           </div>
           <Link
             href="/properties"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600 hover:text-emerald-700"
+            className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-emerald-600 hover:text-emerald-700"
           >
             Browse all listings
             <ArrowRight className="h-4 w-4" />
@@ -195,6 +237,25 @@ export default function HomePage() {
                 className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white"
               />
             ))}
+          </div>
+        ) : fetchError && featured.length === 0 ? (
+          <div className="mt-8 rounded-2xl border border-amber-200 bg-amber-50/70 p-10 text-center">
+            <HomeIcon className="mx-auto h-10 w-10 text-amber-500" />
+            <h3 className="mt-3 text-base font-bold text-slate-800">{fetchError}</h3>
+            <p className="mt-1 text-sm text-slate-600">
+              The listings API may be starting up. Click below to reload available flats.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                loadFeatured();
+              }}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Retry Loading Flats
+            </button>
           </div>
         ) : featured.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">

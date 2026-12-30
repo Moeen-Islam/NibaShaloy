@@ -2,10 +2,13 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const bcrypt = require('bcryptjs');
+const mongoose = require('mongoose');
+const { pipeline } = require('stream/promises');
 const connectDB = require('./config/db');
 const User = require('./models/User');
 const { encryptPassword } = require('./utils/passwordCrypto');
 const { uploadDir } = require('./middleware/upload');
+const { BUCKET_NAME } = require('./utils/verificationDocuments');
 
 dotenv.config();
 
@@ -69,6 +72,36 @@ app.use(express.urlencoded({ extended: true }));
 
 // Static folder for uploaded property images & verification documents
 app.use('/uploads', express.static(uploadDir));
+
+// Vercel's filesystem is temporary, so fall back to MongoDB GridFS for verification documents.
+app.get('/uploads/:filename', async (req, res, next) => {
+  try {
+    await connectDB();
+    const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, {
+      bucketName: BUCKET_NAME,
+    });
+    const [file] = await bucket
+      .find({ filename: req.params.filename })
+      .sort({ uploadDate: -1 })
+      .limit(1)
+      .toArray();
+
+    if (!file) {
+      return res.status(404).send('Uploaded file not found');
+    }
+
+    res.set({
+      'Content-Type': file.metadata?.contentType || 'application/octet-stream',
+      'Content-Disposition': 'inline',
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    await pipeline(bucket.openDownloadStream(file._id), res);
+  } catch (err) {
+    if (res.headersSent) return res.destroy(err);
+    next(err);
+  }
+});
 
 // Health check
 app.get('/api/health', async (req, res) => {
